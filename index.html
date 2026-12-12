@@ -105,10 +105,34 @@ label.tog input{width:24px;height:24px;flex:none}
   <div class="mb">
     <button class="big" id="mPlay">▶ Play</button>
     <button id="mNew">🔄 New game</button>
-    <div class="two"><button id="mChars">🛍️ Characters</button><button id="mHow">❓ How to play</button></div>
-    <button id="mSet">⚙️ Settings</button>
+    <div class="two"><button id="mChars">🛍️ Characters</button><button id="mBrain">🧠 Brain Break</button></div>
+    <div class="two"><button id="mHow">❓ How to play</button><button id="mSet">⚙️ Settings</button></div>
   </div>
 </div>
+<style>
+#bb{position:fixed;inset:0;z-index:10;display:none;flex-direction:column;background:linear-gradient(#6a3df0,#b04fd6);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom))}
+#bb.on{display:flex}
+.bbtop{display:flex;align-items:center;gap:10px;font-weight:800}
+.bbtop b{font-size:18px;flex:1;line-height:1.1}
+.bbtop span{background:rgba(255,255,255,.2);border-radius:999px;padding:2px 12px;white-space:nowrap}
+.bbtop button{background:#fff;color:var(--ink);font-weight:800;padding:0 14px}
+#bbArea{flex:1;position:relative;margin-top:10px;border-radius:22px;background:rgba(255,255,255,.12);overflow:hidden;touch-action:none;display:grid;place-items:center}
+#bbArea canvas{position:absolute;inset:0;width:100%;height:100%}
+.gg{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;width:min(360px,92%)}
+.gg button{aspect-ratio:1;font-size:clamp(34px,11vw,56px);background:rgba(255,255,255,.18);color:#fff;border-radius:20px}
+.mm{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;width:min(420px,94%)}
+.mm button{aspect-ratio:3/4;font-size:clamp(28px,9vw,46px);background:#ffd23f;color:transparent;border-radius:14px;box-shadow:0 4px 0 #e09a00;transition:transform .2s}
+.mm button.up,.mm button.got{background:#fff;color:inherit}
+.mm button.got{opacity:.55}
+.res{background:#fff;color:var(--ink);border-radius:24px;padding:22px;width:min(360px,92%);text-align:center}
+.res h3{margin:0;font-size:26px}.res p{margin:6px 0;font-weight:800}
+.bbl{display:grid;gap:10px;margin-top:12px}
+.bbl button{display:flex;gap:12px;align-items:center;text-align:left;background:#f7f3ff;border:3px solid var(--line);color:var(--ink);padding:10px 12px}
+.bbl button b{font-size:34px;flex:none}.bbl button span{flex:1}.bbl small{display:block;color:var(--soft);font-weight:700}
+.bbl em{flex:none;margin-left:auto;font-style:normal;font-weight:800;white-space:nowrap;background:var(--act);color:#fff;border-radius:999px;padding:2px 10px}
+.bbl em.lk{background:#ffd23f;color:var(--ink)}
+</style>
+<div id="bb"><div class="bbtop"><b id="bbTitle"></b><span id="bbStat"></span><button id="bbExit">✕ Exit</button></div><div id="bbArea"></div></div>
 <div class="modal" id="modal"><div class="box" id="box"></div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -126,11 +150,11 @@ const SECTIONS=[
  {name:"Fourth of July",icon:"🎆",tier:3,c:"#3a6ff0",ground:"#8fd16a",sky:"#a8d8ff",light:.95},
  {name:"Halloween",icon:"🎃",tier:4,c:"#8b3dff",ground:"#4a3b5c",sky:"#2a1c45",light:.55}];
 const TIERNAME={1:"Medium",2:"Hard",3:"Expert",4:"Extreme"};
-const DOTS=6,GIFTS=[3,4,5,6,8];
+const DOTS=6,GIFTS=[1,2,2,3,4];
 const CHARS=[
- {id:"cat",e:"🐱",n:"Kitty",cost:0,cur:"c"},{id:"dog",e:"🐶",n:"Puppy",cost:60,cur:"c"},
- {id:"bun",e:"🐰",n:"Bunny",cost:120,cur:"c"},{id:"fox",e:"🦊",n:"Fox",cost:4,cur:"d"},
- {id:"pan",e:"🐼",n:"Panda",cost:8,cur:"d"},{id:"uni",e:"🦄",n:"Unicorn",cost:15,cur:"d"},
+ {id:"cat",e:"🐱",n:"Kitty",cost:0,cur:"c"},{id:"dog",e:"🐶",n:"Puppy",cost:150,cur:"c"},
+ {id:"bun",e:"🐰",n:"Bunny",cost:300,cur:"c"},{id:"fox",e:"🦊",n:"Fox",cost:10,cur:"d"},
+ {id:"pan",e:"🐼",n:"Panda",cost:18,cur:"d"},{id:"uni",e:"🦄",n:"Unicorn",cost:30,cur:"d"},
  {id:"drg",e:"🐉",n:"Holiday Dragon",cost:0,cur:"win"}];
 
 // "question|right answer|wrong|wrong|wrong"
@@ -283,7 +307,7 @@ const secStart=si=>nodes.findIndex(n=>n.t==="q"&&n.s===si)-1;
 
 /* ---------------- save ---------------- */
 const KEY="amelias-quest-v2";
-const fresh=()=>({pos:0,coins:0,dia:0,owned:["cat"],char:"cat",gifts:[],done:[],used:{1:[],2:[],3:[],4:[]},strict:false,wins:0,music:true,sfx:true,mute:false});
+const fresh=()=>({pos:0,coins:0,dia:0,owned:["cat"],char:"cat",gifts:[],done:[],used:{1:[],2:[],3:[],4:[]},strict:false,wins:0,music:true,sfx:true,mute:false,brain:[],best:{}});
 let S=fresh();
 try{const raw=localStorage.getItem(KEY);
   if(raw)S=Object.assign(fresh(),JSON.parse(raw));
@@ -554,7 +578,7 @@ function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);c
 addEventListener("resize",resize);resize();
 let last=performance.now();
 function loop(now){
-  requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;const t=now/1000;
+  requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;const t=now/1000;if(bbOpen)return;
   const cur=anims;anims=[];for(const f of cur)if(f(now)!==false)anims.push(f);
   for(const s of spinners)s.o.rotation.y+=s.spd*dt;
   for(const b of bobbers)b.o.position.y=b.base+Math.sin(t*b.spd+b.ph)*b.amp;
@@ -624,7 +648,7 @@ function ask(si){return new Promise(res=>{
   const btns=[...$("box").querySelectorAll(".opts button")];
   btns.forEach((b,i)=>{b.textContent=opts[i];b.onclick=()=>{
     btns.forEach(x=>{x.disabled=true;if(x.textContent===q.a)x.classList.add("ok")});
-    const right=opts[i]===q.a;if(!right)b.classList.add("bad");right?sfx.right():sfx.wrong();const pts=s.tier*10;
+    const right=opts[i]===q.a;if(!right)b.classList.add("bad");right?sfx.right():sfx.wrong();const pts=s.tier*5;
     $("fb").textContent=right?`Correct! +${pts} coins`:`Oops! The answer was "${q.a}".`;
     const go=document.createElement("button");go.className="go";go.textContent="Keep going";
     go.onclick=()=>{close();res({right,pts})};$("box").append(go);go.focus()}})})}
@@ -651,8 +675,8 @@ async function roll(){
   setDie(qDie);diceMode="idle";busy=false;$("roll").disabled=false}
 
 function win(){
-  sfx.fanfare();S.wins++;S.dia+=10;if(!S.owned.includes("drg"))S.owned.push("drg");save();refresh();party=performance.now()+9000;
-  modal(`<div class="tag">🏁 You made it to the castle!</div><h3>You beat Amelia's Holiday Quest!</h3><p style="font-size:64px;margin:6px 0;text-align:center">🐉</p><p>You unlocked the rarest character, the <b>Holiday Dragon</b>, plus 10 bonus diamonds. Open the shop to play as it. Next time the questions will be different!</p><button class="go" id="again">Play again</button>`,"#ffb400");
+  sfx.fanfare();S.wins++;S.dia+=5;if(!S.owned.includes("drg"))S.owned.push("drg");save();refresh();party=performance.now()+9000;
+  modal(`<div class="tag">🏁 You made it to the castle!</div><h3>You beat Amelia's Holiday Quest!</h3><p style="font-size:64px;margin:6px 0;text-align:center">🐉</p><p>You unlocked the rarest character, the <b>Holiday Dragon</b>, plus 5 bonus diamonds. Open the shop to play as it. Next time the questions will be different!</p><button class="go" id="again">Play again</button>`,"#ffb400");
   $("again").onclick=()=>{S.pos=0;S.gifts=[];S.done=[];save();player.position.set(POS[0].x,TILE_Y,POS[0].z);refresh();close();say("New quest! Hit the block.")}}
 
 function shop(){
@@ -674,6 +698,7 @@ function rules(){
   <li>Right: earn coins and the space turns into a ★. Wrong: hop back to the start of that holiday.</li>
   <li>Hop past a 🎁 to grab diamonds. Spend coins and diamonds on characters.</li>
   <li>Reach the castle to win the rarest character!</li>
+  <li>Need a rest? Unlock 🧠 Brain Break mini-games from the main menu with diamonds.</li>
   <li>Camera: pick Follow, Eyes, Top or Map on the right. Drag to spin all the way around, pinch or scroll to zoom, double-tap to reset.</li></ul>
   <button class="go" id="cl">Got it</button>`);$("cl").onclick=close}
 function settings(){
@@ -695,6 +720,79 @@ function openMenu(){inMenu=true;document.body.classList.add("inmenu");menuText()
 function play(){inMenu=false;document.body.classList.remove("inmenu");$("hint").classList.remove("gone");setTimeout(()=>$("hint").classList.add("gone"),5000)}
 $("mPlay").onclick=play;
 $("mNew").onclick=()=>{S.pos=0;S.gifts=[];S.done=[];save();player.position.set(POS[0].x,TILE_Y,POS[0].z);refresh();play();say("New quest! Hit the block.")};
+/* ---------------- brain break mini-games ---------------- */
+const BRAIN=[
+ {id:"catch",e:"🎁",n:"Present Catch",d:"Slide the sled to catch presents. Dodge the coal!",cost:6,hi:true,unit:"points"},
+ {id:"ghost",e:"👻",n:"Ghost Pop",d:"Tap ghosts fast. Don't tap the pumpkins!",cost:10,hi:true,unit:"points"},
+ {id:"match",e:"🃏",n:"Holiday Match",d:"Flip cards to find all the matching pairs.",cost:14,hi:false,unit:"moves"}];
+let bbOpen=false,bbStop=()=>{};
+const bbStat=t=>$("bbStat").textContent=t;
+function brainMenu(){
+  const row=g=>{const own=S.brain.includes(g.id),best=S.best[g.id];
+    return `<button data-id="${g.id}"><b>${g.e}</b><span>${g.n}<small>${g.d}${best!=null?` Best: ${best} ${g.unit}.`:""}</small></span><em class="${own?"":"lk"}">${own?"Play":`🔒 ${g.cost} 💎`}</em></button>`};
+  modal(`<div class="tag">🧠 Brain Break</div><h3>Take a break from trivia!</h3><p>Unlock mini-games with diamonds. Once unlocked, play them any time. You have 💎 ${S.dia}.</p><div class="bbl">${BRAIN.map(row).join("")}</div><div class="fb" id="fb"></div><button class="go" id="cl">Back</button>`);
+  $("cl").onclick=close;
+  $("box").querySelectorAll(".bbl button").forEach(b=>b.onclick=()=>{const g=BRAIN.find(x=>x.id===b.dataset.id);
+    if(!S.brain.includes(g.id)){if(S.dia<g.cost){$("fb").textContent=`You need ${g.cost-S.dia} more diamonds. Find presents on the board!`;return}
+      S.dia-=g.cost;S.brain.push(g.id);save();refresh();sfx.gift();brainMenu();return}
+    close();startBB(g)})}
+function startBB(g){bbOpen=true;$("bb").classList.add("on");$("bbTitle").textContent=g.e+" "+g.n;bbStat("");const area=$("bbArea");area.innerHTML="";
+  const done=score=>{bbStop=()=>{};const old=S.best[g.id],better=old==null||(g.hi?score>old:score<old);if(better){S.best[g.id]=score;save()}
+    area.innerHTML=`<div class="res"><h3>${better?"New best! 🎉":"Nice try!"}</h3><p>${score} ${g.unit}</p><p style="color:var(--soft)">Best: ${S.best[g.id]} ${g.unit}</p><button class="go" id="bbAgain">Play again</button><button class="go" id="bbBack" style="background:#f2eefa;color:var(--ink)">Back to the board</button></div>`;
+    better?sfx.right():sfx.ding();$("bbAgain").onclick=()=>startBB(g);$("bbBack").onclick=exitBB};
+  ({catch:gCatch,ghost:gGhost,match:gMatch})[g.id](area,done)}
+function exitBB(){bbStop();bbStop=()=>{};bbOpen=false;$("bb").classList.remove("on");$("bbArea").innerHTML=""}
+$("bbExit").onclick=exitBB;
+
+function gCatch(area,done){
+  const cv=document.createElement("canvas");area.append(cv);const g=cv.getContext("2d"),dpr=Math.min(devicePixelRatio,2);
+  let W=0,H=0;const fit=()=>{const r=area.getBoundingClientRect();W=r.width;H=r.height;cv.width=W*dpr;cv.height=H*dpr;g.setTransform(dpr,0,0,dpr,0,0)};fit();
+  let px=W/2,score=0,lives=3,items=[],spawn=0,end=performance.now()+40000,run=true,last=performance.now(),keys={};
+  const mv=e=>{const r=area.getBoundingClientRect();px=Math.max(30,Math.min(W-30,e.clientX-r.left))};
+  area.onpointerdown=mv;area.onpointermove=mv;
+  const kd=e=>{keys[e.key]=e.type==="keydown"};addEventListener("keydown",kd);addEventListener("keyup",kd);addEventListener("resize",fit);
+  bbStop=()=>{run=false;area.onpointerdown=area.onpointermove=null;removeEventListener("keydown",kd);removeEventListener("keyup",kd);removeEventListener("resize",fit)};
+  function frame(now){if(!run)return;const dt=Math.min(.05,(now-last)/1000);last=now;const left=Math.max(0,(end-now)/1000);
+    if(keys.ArrowLeft)px=Math.max(30,px-420*dt);if(keys.ArrowRight)px=Math.min(W-30,px+420*dt);
+    const speed=1+(40-left)/25;spawn-=dt;if(spawn<=0){spawn=.75/speed;const r=Math.random();items.push({x:24+Math.random()*(W-48),y:-30,v:(140+Math.random()*80)*speed,k:r<.22?"coal":r<.32?"star":"gift"})}
+    g.clearRect(0,0,W,H);g.font="38px sans-serif";g.textAlign="center";g.textBaseline="middle";
+    for(const it of items){it.y+=it.v*dt;
+      if(!it.hit&&it.y>H-70&&it.y<H-20&&Math.abs(it.x-px)<46){it.hit=true;
+        if(it.k==="coal"){lives--;sfx.hop(true)}else{score+=it.k==="star"?3:1;sfx.ding()}}
+      if(!it.hit)g.fillText(it.k==="coal"?"⚫":it.k==="star"?"⭐":"🎁",it.x,it.y)}
+    items=items.filter(it=>!it.hit&&it.y<H+40);
+    g.font="52px sans-serif";g.fillText("🛷",px,H-42);
+    bbStat(`${score} pts · ${"❤️".repeat(Math.max(0,lives))} · ${Math.ceil(left)}s`);
+    if(lives<=0||left<=0){bbStop();done(score);return}
+    requestAnimationFrame(frame)}
+  requestAnimationFrame(frame)}
+
+function gGhost(area,done){
+  area.innerHTML=`<div class="gg">${Array(9).fill('<button aria-label="Grave">🪦</button>').join("")}</div>`;
+  const cells=[...area.querySelectorAll("button")];let score=0,run=true,left=30,timers=[];
+  const stat=()=>bbStat(`${score} pts · ${left}s`);stat();
+  cells.forEach(c=>c.onpointerdown=()=>{if(!c.dataset.k)return;
+    if(c.dataset.k==="ghost"){score++;sfx.ding()}else{score=Math.max(0,score-2);sfx.hop(true)}
+    c.dataset.k="";c.textContent="🪦";stat()});
+  const pop=()=>{if(!run)return;const free=cells.filter(c=>!c.dataset.k);if(free.length){const c=free[Math.floor(Math.random()*free.length)],k=Math.random()<.25?"pumpkin":"ghost";
+      c.dataset.k=k;c.textContent=k==="ghost"?"👻":"🎃";const life=Math.max(450,1100-(30-left)*22);
+      timers.push(setTimeout(()=>{if(c.dataset.k===k){c.dataset.k="";c.textContent="🪦"}},life))}
+    timers.push(setTimeout(pop,Math.max(280,700-(30-left)*14)))};
+  pop();const clock=setInterval(()=>{left--;stat();if(left<=0){bbStop();done(score)}},1000);
+  bbStop=()=>{run=false;clearInterval(clock);timers.forEach(clearTimeout)}}
+
+function gMatch(area,done){
+  const deck=["🦃","🎄","💖","☘️","🎆","🎃"].flatMap(e=>[e,e]).sort(()=>Math.random()-.5);
+  area.innerHTML=`<div class="mm">${deck.map(e=>`<button>${e}</button>`).join("")}</div>`;
+  const cards=[...area.querySelectorAll("button")];let open=[],moves=0,got=0,lock=false,t=null;
+  bbStat("0 moves");bbStop=()=>clearTimeout(t);
+  cards.forEach(c=>c.onclick=()=>{if(lock||c.classList.contains("up")||c.classList.contains("got"))return;
+    c.classList.add("up");sfx.hop(false);open.push(c);if(open.length<2)return;
+    moves++;bbStat(`${moves} moves`);const [a,b]=open;open=[];
+    if(a.textContent===b.textContent){a.classList.add("got");b.classList.add("got");got++;sfx.ding();if(got===6)t=setTimeout(()=>done(moves),600)}
+    else{lock=true;t=setTimeout(()=>{a.classList.remove("up");b.classList.remove("up");lock=false},800)}})}
+
+$("mBrain").onclick=brainMenu;
 $("mChars").onclick=shop;$("mHow").onclick=rules;$("mSet").onclick=settings;$("menuBtn").onclick=openMenu;
 document.querySelectorAll("#cams [data-m]").forEach(b=>b.onclick=()=>setCam(b.dataset.m));
 $("camReset").onclick=resetView;
