@@ -13,7 +13,7 @@ Hit the dice block and hop around an island that goes through a year of holidays
 - Pass a present to grab diamonds.
 - Spend coins and diamonds on new characters.
 - Reach the castle to unlock the rarest character, the Holiday Dragon.
-- Unlock **Brain Break** mini-games with diamonds: Present Catch, Ghost Pop and Holiday Match.
+- Unlock **Brain Break** mini-games with diamonds: Present Catch, Ghost Pop, Holiday Match, Firework Echo, Turkey Dash and Lucky Math.
 
 ## Camera
 

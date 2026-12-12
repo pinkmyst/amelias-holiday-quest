@@ -124,6 +124,15 @@ label.tog input{width:24px;height:24px;flex:none}
 .mm button{aspect-ratio:3/4;font-size:clamp(28px,9vw,46px);background:#ffd23f;color:transparent;border-radius:14px;box-shadow:0 4px 0 #e09a00;transition:transform .2s}
 .mm button.up,.mm button.got{background:#fff;color:inherit}
 .mm button.got{opacity:.55}
+.sg{display:grid;grid-template-columns:1fr 1fr;gap:14px;width:min(340px,90%)}
+.sg button{aspect-ratio:1;border-radius:26px;font-size:44px;opacity:.45;transition:opacity .12s,transform .12s}
+.sg button.lit{opacity:1;transform:scale(1.06)}
+.sgm{grid-column:1/-1;text-align:center;font-weight:800;font-size:20px}
+.mq{width:min(380px,92%);text-align:center}
+.mq h3{font-size:clamp(40px,13vw,64px);margin:0 0 18px;line-height:1}
+.mq div{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.mq button{background:#fff;color:var(--ink);font-weight:800;font-size:30px;min-height:72px;box-shadow:0 4px 0 rgba(0,0,0,.2)}
+.mq button.bad{background:#ef4f5f;color:#fff}.mq button.ok{background:#2fbf71;color:#fff}
 .res{background:#fff;color:var(--ink);border-radius:24px;padding:22px;width:min(360px,92%);text-align:center}
 .res h3{margin:0;font-size:26px}.res p{margin:6px 0;font-weight:800}
 .bbl{display:grid;gap:10px;margin-top:12px}
@@ -724,7 +733,10 @@ $("mNew").onclick=()=>{S.pos=0;S.gifts=[];S.done=[];save();player.position.set(P
 const BRAIN=[
  {id:"catch",e:"🎁",n:"Present Catch",d:"Slide the sled to catch presents. Dodge the coal!",cost:6,hi:true,unit:"points"},
  {id:"ghost",e:"👻",n:"Ghost Pop",d:"Tap ghosts fast. Don't tap the pumpkins!",cost:10,hi:true,unit:"points"},
- {id:"match",e:"🃏",n:"Holiday Match",d:"Flip cards to find all the matching pairs.",cost:14,hi:false,unit:"moves"}];
+ {id:"match",e:"🃏",n:"Holiday Match",d:"Flip cards to find all the matching pairs.",cost:14,hi:false,unit:"moves"},
+ {id:"simon",e:"🎆",n:"Firework Echo",d:"Watch the fireworks light up, then repeat the pattern.",cost:18,hi:true,unit:"rounds"},
+ {id:"dash",e:"🦃",n:"Turkey Dash",d:"Tap to jump the turkey over hay bales.",cost:22,hi:true,unit:"jumps"},
+ {id:"math",e:"☘️",n:"Lucky Math",d:"Solve as many math problems as you can in 45 seconds.",cost:26,hi:true,unit:"correct"}];
 let bbOpen=false,bbStop=()=>{};
 const bbStat=t=>$("bbStat").textContent=t;
 function brainMenu(){
@@ -738,9 +750,9 @@ function brainMenu(){
     close();startBB(g)})}
 function startBB(g){bbOpen=true;$("bb").classList.add("on");$("bbTitle").textContent=g.e+" "+g.n;bbStat("");const area=$("bbArea");area.innerHTML="";
   const done=score=>{bbStop=()=>{};const old=S.best[g.id],better=old==null||(g.hi?score>old:score<old);if(better){S.best[g.id]=score;save()}
-    area.innerHTML=`<div class="res"><h3>${better?"New best! 🎉":"Nice try!"}</h3><p>${score} ${g.unit}</p><p style="color:var(--soft)">Best: ${S.best[g.id]} ${g.unit}</p><button class="go" id="bbAgain">Play again</button><button class="go" id="bbBack" style="background:#f2eefa;color:var(--ink)">Back to the board</button></div>`;
+    area.innerHTML=`<div class="res"><h3>${better&&(!g.hi||score>0)?"New best! 🎉":"Nice try!"}</h3><p>${score} ${g.unit}</p><p style="color:var(--soft)">Best: ${S.best[g.id]} ${g.unit}</p><button class="go" id="bbAgain">Play again</button><button class="go" id="bbBack" style="background:#f2eefa;color:var(--ink)">Back to the board</button></div>`;
     better?sfx.right():sfx.ding();$("bbAgain").onclick=()=>startBB(g);$("bbBack").onclick=exitBB};
-  ({catch:gCatch,ghost:gGhost,match:gMatch})[g.id](area,done)}
+  ({catch:gCatch,ghost:gGhost,match:gMatch,simon:gSimon,dash:gDash,math:gMath})[g.id](area,done)}
 function exitBB(){bbStop();bbStop=()=>{};bbOpen=false;$("bb").classList.remove("on");$("bbArea").innerHTML=""}
 $("bbExit").onclick=exitBB;
 
@@ -791,6 +803,61 @@ function gMatch(area,done){
     moves++;bbStat(`${moves} moves`);const [a,b]=open;open=[];
     if(a.textContent===b.textContent){a.classList.add("got");b.classList.add("got");got++;sfx.ding();if(got===6)t=setTimeout(()=>done(moves),600)}
     else{lock=true;t=setTimeout(()=>{a.classList.remove("up");b.classList.remove("up");lock=false},800)}})}
+
+function gSimon(area,done){
+  const C=[["#ff4f5f","🎆"],["#3a6ff0","🎇"],["#ffd23f","✨"],["#2fbf71","🎉"]];
+  area.innerHTML=`<div class="sg"><div class="sgm" id="sgm">Watch…</div>${C.map(([c,e],i)=>`<button data-i="${i}" style="background:${c}">${e}</button>`).join("")}</div>`;
+  const btns=[...area.querySelectorAll(".sg button")],seq=[];let pos=0,busy=true,run=true,timers=[];
+  const note=i=>{if(can())tone(A.ctx.currentTime,hz([64,67,71,76][i]),.35,"triangle",.22,{a:.005,sus:.4},A.sb)};
+  const flash=(i,ms)=>{btns[i].classList.add("lit");note(i);timers.push(setTimeout(()=>btns[i].classList.remove("lit"),ms))};
+  const msg=t=>{const m=area.querySelector("#sgm");if(m)m.textContent=t};
+  function next(){if(!run)return;seq.push(Math.floor(Math.random()*4));pos=0;busy=true;msg("Watch…");bbStat(`Round ${seq.length}`);
+    const gap=Math.max(320,650-seq.length*25);
+    seq.forEach((v,k)=>timers.push(setTimeout(()=>flash(v,gap*.7),600+k*gap)));
+    timers.push(setTimeout(()=>{busy=false;msg("Your turn!")},600+seq.length*gap))}
+  btns.forEach(b=>b.onclick=()=>{if(busy||!run)return;const i=+b.dataset.i;flash(i,220);
+    if(i!==seq[pos]){run=false;sfx.hop(true);timers.push(setTimeout(()=>done(seq.length-1),500));return}
+    pos++;if(pos===seq.length){busy=true;msg("Great!");timers.push(setTimeout(next,800))}});
+  bbStop=()=>{run=false;timers.forEach(clearTimeout)};next()}
+
+function gDash(area,done){
+  const cv=document.createElement("canvas");area.append(cv);const g=cv.getContext("2d"),dpr=Math.min(devicePixelRatio,2);
+  let W=0,H=0;const fit=()=>{const r=area.getBoundingClientRect();W=r.width;H=r.height;cv.width=W*dpr;cv.height=H*dpr;g.setTransform(dpr,0,0,dpr,0,0)};fit();
+  const GY=()=>H*.72;let y=0,vy=0,obs=[],gap=1.4,score=0,speed=260,run=true,last=performance.now(),started=false,dist=0;
+  const jump=()=>{started=true;if(y<=0.5){vy=640;sfx.hop(false)}};
+  area.onpointerdown=jump;const kd=e=>{if(e.key===" "||e.key==="ArrowUp"){e.preventDefault();jump()}};addEventListener("keydown",kd);addEventListener("resize",fit);
+  bbStop=()=>{run=false;area.onpointerdown=null;removeEventListener("keydown",kd);removeEventListener("resize",fit)};
+  function frame(now){if(!run)return;const dt=Math.min(.04,(now-last)/1000);last=now;const gy=GY();
+    if(started){speed=260+score*9;dist+=speed*dt;gap-=dt;if(gap<=0){obs.push({x:W+30,big:Math.random()<.3});gap=Math.max(.7,1.5-score*.03)+Math.random()*.7}
+      vy-=1800*dt;y=Math.max(0,y+vy*dt);if(y===0)vy=0}
+    g.clearRect(0,0,W,H);g.fillStyle="rgba(255,255,255,.18)";g.fillRect(0,gy+18,W,H-gy);
+    g.fillStyle="rgba(255,255,255,.35)";for(let x=-(dist%60);x<W;x+=60)g.fillRect(x,gy+30,30,4);
+    g.textAlign="center";g.textBaseline="middle";
+    g.fillStyle="#000";g.save();g.translate(60,gy-y);g.scale(-1,1);g.font="46px sans-serif";g.fillText("🦃",0,0);g.restore();
+    for(const o of obs){o.x-=speed*dt;const sz=o.big?50:38;g.font=sz+"px sans-serif";g.fillText("🌾",o.x,gy-sz/2+18);if(o.big)g.fillText("🌾",o.x,gy-sz*1.3+18);
+      const h=o.big?sz*1.8:sz;if(!o.done&&o.x<44){o.done=true;score++}
+      if(Math.abs(o.x-60)<26&&y<h-14){bbStop();sfx.hop(true);setTimeout(()=>done(score),400);return}}
+    obs=obs.filter(o=>o.x>-40);
+    if(!started){g.fillStyle="#fff";g.font="800 22px 'Baloo 2',sans-serif";g.fillText("Tap to jump!",W/2,H*.3)}
+    bbStat(`${score} jumps`);requestAnimationFrame(frame)}
+  requestAnimationFrame(frame)}
+
+function gMath(area,done){
+  let score=0,left=45,run=true,lock=false;
+  const make=()=>{const lv=Math.min(3,Math.floor(score/5));const op=["+","−","×"][Math.floor(Math.random()*(lv>=1?3:2))];let a,b,ans;
+    if(op==="+"){a=5+Math.floor(Math.random()*(20+lv*30));b=5+Math.floor(Math.random()*(20+lv*30));ans=a+b}
+    else if(op==="−"){a=10+Math.floor(Math.random()*(30+lv*40));b=Math.floor(Math.random()*a);ans=a-b}
+    else{a=2+Math.floor(Math.random()*(8+lv));b=2+Math.floor(Math.random()*(8+lv));ans=a*b}
+    const opts=new Set([ans]);while(opts.size<4){const w=ans+[-10,-2,-1,1,2,10,a,-a][Math.floor(Math.random()*8)];if(w>=0)opts.add(w)}
+    return{q:`${a} ${op} ${b}`,ans,opts:[...opts].sort(()=>Math.random()-.5)}};
+  function show(){if(!run)return;const p=make();lock=false;
+    area.innerHTML=`<div class="mq"><h3>${p.q} = ?</h3><div>${p.opts.map(o=>`<button>${o}</button>`).join("")}</div></div>`;
+    area.querySelectorAll(".mq button").forEach(b=>b.onclick=()=>{if(lock)return;lock=true;
+      if(+b.textContent===p.ans){score++;b.classList.add("ok");sfx.ding()}else{b.classList.add("bad");sfx.hop(true)}
+      bbStat(`${score} correct · ${left}s`);setTimeout(show,250)})}
+  bbStat(`0 correct · ${left}s`);show();
+  const clock=setInterval(()=>{left--;bbStat(`${score} correct · ${left}s`);if(left<=0){bbStop();done(score)}},1000);
+  bbStop=()=>{run=false;clearInterval(clock)}}
 
 $("mBrain").onclick=brainMenu;
 $("mChars").onclick=shop;$("mHow").onclick=rules;$("mSet").onclick=settings;$("menuBtn").onclick=openMenu;
